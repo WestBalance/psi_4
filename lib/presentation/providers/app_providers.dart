@@ -6,8 +6,11 @@ import '../../data/datasources/bnm_remote_data_source.dart';
 import '../../data/datasources/rates_local_data_source.dart';
 import '../../data/repositories/rates_repository_impl.dart';
 import '../../domain/entities/currency_rate.dart';
+import '../../domain/entities/historical_rates.dart';
 import '../../domain/repositories/rates_repository.dart';
+import '../../domain/usecases/calculate_exchange_statistics.dart';
 import '../../domain/usecases/convert_currency.dart';
+import '../../domain/usecases/get_historical_rates.dart';
 import '../../domain/usecases/get_official_rates.dart';
 
 final dioProvider = Provider<Dio>((ref) => Dio());
@@ -26,6 +29,13 @@ final ratesRepositoryProvider = Provider<RatesRepository>((ref) {
 final getOfficialRatesProvider = Provider<GetOfficialRates>((ref) {
   return GetOfficialRates(ref.watch(ratesRepositoryProvider));
 });
+final getHistoricalRatesProvider = Provider<GetHistoricalRates>((ref) {
+  return GetHistoricalRates(ref.watch(ratesRepositoryProvider));
+});
+final calculateExchangeStatisticsProvider =
+    Provider<CalculateExchangeStatistics>(
+      (ref) => const CalculateExchangeStatistics(),
+    );
 final convertCurrencyProvider = Provider<ConvertCurrency>(
   (ref) => const ConvertCurrency(),
 );
@@ -200,4 +210,77 @@ class ConverterNotifier extends Notifier<ConverterState> {
 
 final converterProvider = NotifierProvider<ConverterNotifier, ConverterState>(
   ConverterNotifier.new,
+);
+
+class AnalyticsState {
+  const AnalyticsState({
+    this.window,
+    this.isLoading = true,
+    this.completed = 0,
+    this.total = 0,
+    this.errorMessage,
+  });
+
+  final HistoricalWindow? window;
+  final bool isLoading;
+  final int completed;
+  final int total;
+  final String? errorMessage;
+}
+
+class AnalyticsNotifier extends Notifier<AnalyticsState> {
+  @override
+  AnalyticsState build() {
+    Future<void>.microtask(() => _load(refreshRecent: false));
+    return const AnalyticsState();
+  }
+
+  Future<void> refresh() => _load(refreshRecent: true);
+
+  Future<void> _load({required bool refreshRecent}) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final start = DateTime(today.year, today.month, today.day - 29);
+    state = AnalyticsState(
+      window: state.window,
+      isLoading: true,
+      completed: 0,
+      total: 0,
+    );
+    try {
+      final window = await ref
+          .read(getHistoricalRatesProvider)
+          .call(
+            start: start,
+            end: DateTime(now.year, now.month, now.day),
+            refreshRecent: refreshRecent,
+            onProgress: (completed, total) {
+              state = AnalyticsState(
+                window: state.window,
+                isLoading: true,
+                completed: completed,
+                total: total,
+              );
+            },
+          );
+      state = AnalyticsState(
+        window: window,
+        isLoading: false,
+        completed: window.days.length,
+        total: window.expectedDays,
+      );
+    } on Exception catch (error) {
+      state = AnalyticsState(
+        window: state.window,
+        isLoading: false,
+        completed: state.completed,
+        total: state.total,
+        errorMessage: 'Не удалось загрузить историю: $error',
+      );
+    }
+  }
+}
+
+final analyticsProvider = NotifierProvider<AnalyticsNotifier, AnalyticsState>(
+  AnalyticsNotifier.new,
 );

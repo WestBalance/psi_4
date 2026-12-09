@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
+import 'analytics_screen.dart';
 import 'converter_screen.dart';
+import '../theme/app_theme.dart';
 
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key});
@@ -17,16 +18,8 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget build(BuildContext context) {
     final pages = <Widget>[
       const ConverterScreen(),
-      const _PlaceholderScreen(
-        title: 'Неделя',
-        subtitle: 'История курсов за 7 дней появится на следующем этапе',
-        icon: Icons.date_range_rounded,
-      ),
-      const _PlaceholderScreen(
-        title: 'Месяц',
-        subtitle: 'Аналитика за 30 дней появится на следующем этапе',
-        icon: Icons.calendar_month_rounded,
-      ),
+      const AnalyticsScreen(periodDays: 7),
+      const AnalyticsScreen(periodDays: 30),
     ];
 
     return Scaffold(
@@ -51,43 +44,6 @@ class _MainNavigationState extends State<MainNavigation> {
             label: 'Месяц',
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PlaceholderScreen extends StatelessWidget {
-  const _PlaceholderScreen({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 44, color: AppColors.teal),
-              const SizedBox(height: 14),
-              Text(title, style: Theme.of(context).textTheme.headlineMedium),
-              const SizedBox(height: 8),
-              Text(
-                subtitle,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

@@ -10,7 +10,7 @@ class RatesLocalDataSource {
     if (_database != null) return _database!;
     _database = await openDatabase(
       'currencyflow.db',
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE exchange_rates (
@@ -22,9 +22,15 @@ class RatesLocalDataSource {
             PRIMARY KEY (date, code)
           )
         ''');
+        await _createHistoryCoverage(db);
         await db.execute(
           'CREATE INDEX idx_exchange_rates_date ON exchange_rates(date)',
         );
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await _createHistoryCoverage(db);
+        }
       },
     );
     return _database!;
@@ -67,6 +73,61 @@ class RatesLocalDataSource {
     return rows.map(_fromRow).toList(growable: false);
   }
 
+  Future<Map<DateTime, List<CurrencyRate>>> getSnapshots(
+    DateTime start,
+    DateTime end,
+  ) async {
+    final db = await database;
+    final rows = await db.query(
+      'exchange_rates',
+      where: 'date >= ? AND date <= ?',
+      whereArgs: [_dateKey(start), _dateKey(end)],
+      orderBy: 'date ASC, code ASC',
+    );
+    final grouped = <DateTime, List<CurrencyRate>>{};
+    for (final row in rows) {
+      final rate = _fromRow(row);
+      (grouped[rate.date] ??= <CurrencyRate>[]).add(rate);
+    }
+    return grouped.map(
+      (date, rates) => MapEntry(date, List.unmodifiable(rates)),
+    );
+  }
+
+  Future<Map<DateTime, CachedHistoryCoverage>> getCoverage(
+    DateTime start,
+    DateTime end,
+  ) async {
+    final db = await database;
+    final rows = await db.query(
+      'history_coverage',
+      where: 'requested_date >= ? AND requested_date <= ?',
+      whereArgs: [_dateKey(start), _dateKey(end)],
+    );
+    return {
+      for (final row in rows)
+        _dateFromKey(row['requested_date'] as String): CachedHistoryCoverage(
+          publicationDate: _dateFromKey(row['publication_date'] as String),
+          status: row['status'] as String,
+          checkedAt: DateTime.parse(row['checked_at'] as String),
+        ),
+    };
+  }
+
+  Future<void> saveCoverage({
+    required DateTime requestedDate,
+    required DateTime publicationDate,
+    required String status,
+  }) async {
+    final db = await database;
+    await db.insert('history_coverage', {
+      'requested_date': _dateKey(requestedDate),
+      'publication_date': _dateKey(publicationDate),
+      'status': status,
+      'checked_at': DateTime.now().toUtc().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
   Future<List<CurrencyRate>> _getByDate(Database db, String date) async {
     final rows = await db.query(
       'exchange_rates',
@@ -98,8 +159,43 @@ class RatesLocalDataSource {
   String _dateKey(DateTime date) =>
       '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
+  DateTime _dateFromKey(String value) {
+    final parts = value.split('-');
+    return DateTime(
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+      int.parse(parts[2]),
+    );
+  }
+
+  Future<void> _createHistoryCoverage(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE history_coverage (
+        requested_date TEXT PRIMARY KEY NOT NULL,
+        publication_date TEXT NOT NULL,
+        status TEXT NOT NULL,
+        checked_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX idx_history_coverage_publication ON history_coverage(publication_date)',
+    );
+  }
+
   Future<void> close() async {
     await _database?.close();
     _database = null;
   }
+}
+
+class CachedHistoryCoverage {
+  const CachedHistoryCoverage({
+    required this.publicationDate,
+    required this.status,
+    required this.checkedAt,
+  });
+
+  final DateTime publicationDate;
+  final String status;
+  final DateTime checkedAt;
 }
