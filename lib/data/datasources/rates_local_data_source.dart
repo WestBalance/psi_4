@@ -4,12 +4,15 @@ import 'package:sqflite/sqflite.dart';
 import '../../domain/entities/currency_rate.dart';
 
 class RatesLocalDataSource {
+  RatesLocalDataSource({this.databaseName = 'currencyflow.db'});
+
+  final String databaseName;
   Database? _database;
 
   Future<Database> get database async {
     if (_database != null) return _database!;
     _database = await openDatabase(
-      'currencyflow.db',
+      databaseName,
       version: 2,
       onCreate: (db, version) async {
         await db.execute('''
