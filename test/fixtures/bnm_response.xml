@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValCurs Date="09.12.2026" name="Official exchange rates">
+  <Valute>
+    <NumCode>978</NumCode>
+    <CharCode>EUR</CharCode>
+    <Nominal>1</Nominal>
+    <Name>Euro</Name>
+    <Value>19,4500</Value>
+  </Valute>
+  <Valute>
+    <NumCode>840</NumCode>
+    <CharCode>USD</CharCode>
+    <Nominal>10</Nominal>
+    <Name>US Dollar</Name>
+    <Value>172,5000</Value>
+  </Valute>
+  <Valute>
+    <NumCode>392</NumCode>
+    <CharCode>JPY</CharCode>
+    <Nominal>100</Nominal>
+    <Name>Japanese Yen</Name>
+    <Value>11,2500</Value>
+  </Valute>
+</ValCurs>
