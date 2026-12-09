@@ -16,6 +16,7 @@ class BnmRemoteDataSource {
       queryParameters: {'get_xml': 1, 'date': formatted},
       options: Options(
         responseType: ResponseType.plain,
+        connectTimeout: const Duration(seconds: 12),
         receiveTimeout: const Duration(seconds: 12),
         sendTimeout: const Duration(seconds: 12),
       ),

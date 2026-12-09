@@ -1,17 +1,41 @@
-# currencyflow_mobile
+# CurrencyFlow Mobile
 
-A new Flutter project.
+Мобильное приложение Flutter для конвертации валют и просмотра динамики
+официальных курсов Национального банка Молдовы (BNM).
 
-## Getting Started
+## Разделы
 
-This project is a starting point for a Flutter application.
+- **Конвертер** — конвертация валют по официальному курсу.
+- **Неделя** — график и статистика за последние 7 календарных дней.
+- **Месяц** — график и статистика за последние 30 календарных дней.
 
-A few resources to get you started if this is your first Flutter project:
+Исторические экраны используют общую SQLite-историю. Запрашиваются только
+отсутствующие даты и последние даты, для которых курс мог обновиться;
+одновременное число HTTP-запросов ограничено четырьмя. Для дат без новой
+публикации применяется последний действовавший набор курсов. Дата публикации
+определяется по изменению нормализованного набора курсов: BNM возвращает в
+XML запрошенную дату даже для выходных, не предоставляя отдельного поля с
+датой последней публикации.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Архитектура
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- `lib/domain` — сущности, интерфейс репозитория и сценарии использования;
+- `lib/data` — Dio/XML источник BNM, SQLite-хранилище и реализация репозитория;
+- `lib/presentation` — Riverpod-состояние, экраны и компоненты интерфейса.
+
+Курсы для произвольной пары вычисляются как отношение нормализованных курсов
+к MDL. Статистика рассчитывается независимо от Flutter UI с точной
+рациональной арифметикой.
+
+## Запуск
+
+```shell
+flutter pub get
+flutter run
+```
+
+Для статического анализа:
+
+```shell
+flutter analyze
+```
